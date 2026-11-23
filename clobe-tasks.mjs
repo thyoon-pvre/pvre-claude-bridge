@@ -1,3 +1,4 @@
+
 // 클로브AI 조회 작업(v0.3.0) — 작업 종류별 "허용 도구 목록"으로 `claude -p` 를 잠그고, 모델이 아니라 **MCP 도구가 돌려준 원문**을 그대로 넘긴다.
 //
 // 왜 원문인가: 모델에게 "결과를 JSON으로 옮겨 적어라"고 하면 수백 건 금액을 모델이 다시 쓴다(전사 오류·지어내기 위험).
@@ -21,6 +22,7 @@
 //
 // 데이터 최소화: 계좌번호는 끝 4자리만 남기고(accountLast4), 잔액 계열 키는 지운 뒤 브라우저로 넘긴다. 서버도 같은 규칙으로 한 번 더 거른다.
 
+import { CLAUDE_MODEL } from './engines.mjs';
 /** 커넥터 이름이 "claude.ai colbe"이면 도구 이름은 mcp__claude_ai_colbe__<tool>. 맥마다 커넥터 이름이 다르면 env로 바꾼다 */
 export const CLOBE_TOOL_PREFIX = process.env.PVRE_CLOBE_TOOL_PREFIX || 'mcp__claude_ai_colbe__';
 
@@ -58,6 +60,7 @@ export function claudeToolArgs(task) {
   if (!allowed) throw new Error(`알 수 없는 클로브 작업: ${task}`);
   return [
     '-p',
+    '--model', CLAUDE_MODEL,
     '--output-format', 'stream-json',
     '--verbose',
     '--tools', 'ToolSearch',

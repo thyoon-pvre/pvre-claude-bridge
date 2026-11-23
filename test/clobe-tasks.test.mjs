@@ -32,6 +32,7 @@ test('claude 인자: 내장 도구 0개 · 허용 목록 · dontAsk · 사용자
   assert.equal(at('--permission-mode'), 'dontAsk');
   assert.equal(at('--setting-sources'), '');
   assert.equal(at('--output-format'), 'stream-json');
+  assert.equal(at('--model'), 'opus');
   for (const f of ['-p', '--verbose', '--disable-slash-commands', '--no-session-persistence']) assert.ok(a.includes(f), f);
   for (const f of ['--dangerously-skip-permissions', '--allow-dangerously-skip-permissions', 'bypassPermissions', '--mcp-config']) assert.ok(!a.includes(f), f);
   assert.throws(() => claudeToolArgs('clobe.issue'));
@@ -141,7 +142,7 @@ test('데몬: 기존 작업(reply-parse)은 0.2.0과 같은 인자, 클로브 �
     assert.equal(r3.status, 400);
     assert.equal(r3.body.code, 'UNKNOWN_TASK');
     const calls = readFileSync(join(b.dir, 'args'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-    assert.deepEqual(calls[0].args, ['-p', '--output-format', 'text']);
+    assert.deepEqual(calls[0].args, ['-p', '--model', 'opus', '--output-format', 'text']);
     assert.equal(calls[0].nonblocking, null);
     assert.deepEqual(calls[1].args, claudeToolArgs('clobe.pull_bank'));
     assert.equal(calls[1].nonblocking, 'false');

@@ -147,6 +147,20 @@ export function envWithNodeOnPath(base = process.env, { platform = process.platf
 }
 
 /** claude -p 실행 — 프롬프트는 argv 가 아니라 stdin 으로 넣는다 (ARG_MAX 회피). */
+/**
+ * claude 모델 고정(2026-11-23 대표 지시: 해석 프로그램은 opus). 사용자 기본 모델(~/.claude/settings.json)을 따르면
+ * 그 모델이 사용량 크레딧을 요구할 때 실행 즉시 종료코드 1로 실패한다(11-23 회신 해석 실패 사고). env PVRE_CLAUDE_MODEL로 바꿀 수 있다.
+ */
+export const CLAUDE_MODEL = (process.env.PVRE_CLAUDE_MODEL || 'opus').trim();
+
+/** 실패 사유: stderr의 설정 경고 줄(Permission allow rule …)을 빼고, claude가 stdout에 쓴 오류 문구까지 합쳐 끝부분을 남긴다 */
+export function claudeFailureText(stderr, stdout, max = 300) {
+  const err = String(stderr || '').split('\n').filter((l) => l.trim() && !/^Permission (allow|deny|ask) rule/.test(l.trim())).join(' ').trim();
+  const out = String(stdout || '').trim();
+  const text = [err, out].filter(Boolean).join(' | ').replace(/\s+/g, ' ');
+  return text.length > max ? `…${text.slice(-max)}` : text;
+}
+
 export function runClaudeBin(bin, prompt, timeoutMs, { dryRun = false } = {}) {
   return new Promise((resolve) => {
     if (dryRun) {
@@ -159,7 +173,7 @@ export function runClaudeBin(bin, prompt, timeoutMs, { dryRun = false } = {}) {
     }
     let child;
     try {
-      child = spawnEngine(bin, ['-p', '--output-format', 'text'], { stdio: ['pipe', 'pipe', 'pipe'] });
+      child = spawnEngine(bin, ['-p', '--model', CLAUDE_MODEL, '--output-format', 'text'], { stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (e) {
       resolve({ ok: false, code: 'CLAUDE_NOT_FOUND', error: `claude 실행 실패: ${e.message}` });
       return;
@@ -178,7 +192,7 @@ export function runClaudeBin(bin, prompt, timeoutMs, { dryRun = false } = {}) {
     child.on('close', (code) => {
       if (code === 0) finish({ ok: true, text: out, exitCode: 0 });
       // stderr 를 통째로 돌려주면 그 안에 프롬프트 조각이 실릴 수 있다. 앞 500자만.
-      else finish({ ok: false, code: 'NONZERO_EXIT', error: `claude 종료코드 ${code}: ${err.slice(0, 500)}`, exitCode: code });
+      else finish({ ok: false, code: 'NONZERO_EXIT', error: `claude 종료코드 ${code}: ${claudeFailureText(err, out, 500)}`, exitCode: code });
     });
     child.stdin.on('error', (e) => finish({ ok: false, code: 'NONZERO_EXIT', error: `stdin 쓰기 실패: ${e.message}` }));
     child.stdin.end(prompt);

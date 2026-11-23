@@ -30,7 +30,7 @@ import { join, dirname } from 'node:path';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { claudeProjectDirFor, claudeToolArgs, claudeToolEnv, isClobeTask, CLOBE_TASKS, judgeToolRun, parseToolStream } from './clobe-tasks.mjs';
-import { expandHome, killEngine, resolveEngineBin, runClaudeBin, runCodexBin, spawnEngine } from './engines.mjs';
+import { claudeFailureText, expandHome, killEngine, resolveEngineBin, runClaudeBin, runCodexBin, spawnEngine } from './engines.mjs';
 export { codexErrorSummary } from './engines.mjs';
 import { realpathSync } from 'node:fs';
 
@@ -253,7 +253,7 @@ function runClaudeTools(task, prompt, timeoutMs) {
     child.on('close', (code) => {
       if (code !== 0) {
         // stderr 에 데이터 조각이 실릴 수 있다 — 앞 300자만
-        finish({ ok: false, code: 'NONZERO_EXIT', error: `claude 종료코드 ${code}: ${err.slice(0, 300)}`, exitCode: code });
+        finish({ ok: false, code: 'NONZERO_EXIT', error: `claude 종료코드 ${code}: ${claudeFailureText(err, '', 300)}`, exitCode: code });
         return;
       }
       const verdict = judgeToolRun(task, parseToolStream(out, task));
