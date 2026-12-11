@@ -127,7 +127,7 @@ test('데몬: 기존 작업(reply-parse)은 0.2.0과 같은 인자, 클로브 �
   const b = await startBridge({ FAKE_STREAM: streamFile, FAKE_PERSIST: '1', HOME: home });
   try {
     const h = await (await fetch(`http://127.0.0.1:${b.port}/v1/health`)).json();
-    assert.equal(h.version, '0.5.0');
+    assert.equal(h.version, '0.5.1');
     assert.deepEqual(h.tasks, ['clobe.pull_invoices', 'clobe.pull_bank']);
     const r1 = await run(b.port, { app: 'pvre-order', task: 'reply-parse', prompt: 'hello' });
     assert.equal(r1.body.ok, true);
@@ -142,7 +142,8 @@ test('데몬: 기존 작업(reply-parse)은 0.2.0과 같은 인자, 클로브 �
     assert.equal(r3.status, 400);
     assert.equal(r3.body.code, 'UNKNOWN_TASK');
     const calls = readFileSync(join(b.dir, 'args'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-    assert.deepEqual(calls[0].args, ['-p', '--model', 'opus', '--output-format', 'text']);
+    // v0.5.1: 일반 실행도 도구·MCP·사용자 설정 없이
+    assert.deepEqual(calls[0].args, ['-p', '--model', 'opus', '--output-format', 'text', '--tools', '', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence']);
     assert.equal(calls[0].nonblocking, null);
     assert.deepEqual(calls[1].args, claudeToolArgs('clobe.pull_bank'));
     assert.equal(calls[1].nonblocking, 'false');

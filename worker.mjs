@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { expandHome, resolveEngineBin, runClaudeBin, runCodexBin } from './engines.mjs';
 import { createWorker, validServerUrl } from './worker-core.mjs';
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const ENGINE = process.env.PVRE_WORKER_ENGINE === 'codex' ? 'codex' : 'claude';
 const LOG_FILE = expandHome(process.env.PVRE_WORKER_LOG_FILE || join(homedir(), '.local/state/pvre/worker.log'));
 const TOKEN_FILE = expandHome(process.env.PVRE_WORKER_TOKEN_FILE || join(homedir(), '.config/pvre/worker-token'));

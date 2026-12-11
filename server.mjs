@@ -34,7 +34,7 @@ import { claudeFailureText, expandHome, killEngine, resolveEngineBin, runClaudeB
 export { codexErrorSummary } from './engines.mjs';
 import { realpathSync } from 'node:fs';
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const IS_WIN = process.platform === 'win32';
 
 // ─────────────────────────────────────────────────────────────────────────────

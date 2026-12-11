@@ -99,3 +99,35 @@ test('작업자 토큰 파일 권한: 맥은 600 만 · 윈도우는 mode 비트
   assert.equal(tokenModeTooOpen(0o644, 'darwin'), true);
   assert.equal(tokenModeTooOpen(0o666, 'win32'), false);
 });
+
+// v0.5.1 — 일반 실행은 도구·MCP·사용자 설정 없이, 빈 임시 폴더에서
+test('claude 일반 실행: 도구 없음·MCP 없음·설정 미적용 인자 + 빈 임시 폴더', async () => {
+  const { claudeArgs, runClaudeBin } = await import('../engines.mjs');
+  const { mkdtempSync, readFileSync, existsSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join, dirname } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const a = claudeArgs();
+  assert.equal(a[a.indexOf('--tools') + 1], '');
+  assert.equal(a[a.indexOf('--setting-sources') + 1], '');
+  for (const f of ['-p', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence']) assert.ok(a.includes(f), f);
+  assert.equal(a[a.indexOf('--permission-mode') + 1], 'dontAsk');
+  assert.ok(!a.includes('--dangerously-skip-permissions'));
+
+  const dir = mkdtempSync(join(tmpdir(), 'pvre-test-'));
+  const argsFile = join(dir, 'args');
+  process.env.FAKE_ARGS_FILE = argsFile;
+  try {
+    const fake = join(dirname(fileURLToPath(import.meta.url)), 'fake-claude.mjs');
+    const r = await runClaudeBin(fake, 'hello', 10_000);
+    assert.equal(r.ok, true);
+    assert.equal(r.text, 'echo:5');
+    const rec = JSON.parse(readFileSync(argsFile, 'utf8').trim());
+    assert.deepEqual(rec.args, a);
+    assert.match(rec.cwd, /pvre-claude-/);
+    assert.equal(existsSync(rec.cwd), false, '임시 폴더는 끝나면 지워진다');
+  } finally {
+    delete process.env.FAKE_ARGS_FILE;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

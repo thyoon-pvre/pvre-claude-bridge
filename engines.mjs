@@ -161,6 +161,29 @@ export function claudeFailureText(stderr, stdout, max = 300) {
   return text.length > max ? `…${text.slice(-max)}` : text;
 }
 
+/**
+ * 일반 실행(해석·분류·초안) 인자 — 글만 읽고 답한다(v0.5.1).
+ * 프롬프트에는 외부인이 쓴 글(메일 회신·DM)이 들어간다. 그 안의 지시에 속더라도 할 수 있는 일이 없게 한다:
+ *  - --tools ''            내장 도구(Bash·Read·Edit·Agent …) 없음
+ *  - --strict-mcp-config   사용자 MCP 서버(메일·DB·배포 등) 싣지 않음
+ *  - --setting-sources ''  사용자·프로젝트 설정(허용 규칙·훅) 싣지 않음
+ *  - --disable-slash-commands / --no-session-persistence  스킬 없음 · 프롬프트를 세션 기록에 남기지 않음
+ * 2.1.345 에서 실측: 제한 전 Agent·Bash·Edit·Read·Write·MCP… → 제한 후 도구 없음. 인자는 클로브 조회 작업(claudeToolArgs)에서 이미 쓰던 것들이다.
+ */
+export function claudeArgs() {
+  return [
+    '-p',
+    '--model', CLAUDE_MODEL,
+    '--output-format', 'text',
+    '--tools', '',
+    '--strict-mcp-config',
+    '--permission-mode', 'dontAsk',
+    '--setting-sources', '',
+    '--disable-slash-commands',
+    '--no-session-persistence',
+  ];
+}
+
 export function runClaudeBin(bin, prompt, timeoutMs, { dryRun = false } = {}) {
   return new Promise((resolve) => {
     if (dryRun) {
@@ -171,17 +194,25 @@ export function runClaudeBin(bin, prompt, timeoutMs, { dryRun = false } = {}) {
       resolve({ ok: false, code: 'CLAUDE_NOT_FOUND', error: 'claude CLI 를 찾지 못했다 (PATH 확인)' });
       return;
     }
+    // 빈 임시 폴더에서 실행한다 — 브리지가 떠 있는 폴더의 CLAUDE.md·.mcp.json·프로젝트 설정이 실리지 않게.
+    let workDir;
+    try { workDir = mkdtempSync(join(tmpdir(), 'pvre-claude-')); } catch (e) {
+      resolve({ ok: false, code: 'NONZERO_EXIT', error: `임시 폴더를 만들지 못했다: ${e.message}` });
+      return;
+    }
+    const cleanup = () => { try { rmSync(workDir, { recursive: true, force: true }); } catch (e) { console.error(`[bridge] 임시 폴더 정리 실패: ${e.message}`); } };
     let child;
     try {
-      child = spawnEngine(bin, ['-p', '--model', CLAUDE_MODEL, '--output-format', 'text'], { stdio: ['pipe', 'pipe', 'pipe'] });
+      child = spawnEngine(bin, claudeArgs(), { cwd: workDir, stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (e) {
+      cleanup();
       resolve({ ok: false, code: 'CLAUDE_NOT_FOUND', error: `claude 실행 실패: ${e.message}` });
       return;
     }
     let out = '';
     let err = '';
     let settled = false;
-    const finish = (r) => { if (!settled) { settled = true; clearTimeout(timer); resolve(r); } };
+    const finish = (r) => { if (!settled) { settled = true; clearTimeout(timer); cleanup(); resolve(r); } };
     const timer = setTimeout(() => {
       killEngine(child);
       finish({ ok: false, code: 'TIMEOUT', error: `${timeoutMs}ms 안에 끝나지 않아 중단했다` });
